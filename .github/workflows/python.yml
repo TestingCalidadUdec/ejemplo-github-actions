@@ -1,0 +1,50 @@
+# Flujo de integracion continua del curso.
+# Es exactamente el workflow que aparece en la clase 2, sin recortes:
+# lo que se ve en la diapositiva es lo que se ejecuta en este repositorio.
+name: Python application
+
+# Eventos que disparan el flujo. Sin esta seccion el workflow nunca se ejecuta.
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+# Permisos minimos: este flujo solo necesita leer el codigo.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # El runner: una maquina virtual limpia, creada y destruida en cada ejecucion.
+    runs-on: ubuntu-latest
+
+    steps:
+    # 1. Traer el codigo del repositorio al runner.
+    - uses: actions/checkout@v4
+
+    # 2. Instalar el interprete de Python.
+    - name: Set up Python 3.10
+      uses: actions/setup-python@v3
+      with:
+        python-version: "3.10"
+
+    # 3. Instalar las dependencias declaradas en requirements.txt.
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install flake8 pytest
+        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+    # 4. Analisis estatico. La primera llamada corta el build ante errores de
+    #    sintaxis o nombres indefinidos, la segunda solo informa (--exit-zero).
+    - name: Lint with flake8
+      run: |
+        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+
+    # 5. Las pruebas. Si pytest devuelve un codigo distinto de cero, el job falla
+    #    y el pull request queda marcado en rojo.
+    - name: Test with pytest
+      run: |
+        pytest
