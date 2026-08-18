@@ -1,6 +1,6 @@
 # Flujo de integracion continua del curso.
-# Es exactamente el workflow que aparece en la clase 2, sin recortes:
-# lo que se ve en la diapositiva es lo que se ejecuta en este repositorio.
+# La base es exactamente el workflow que aparece en la clase 2. Lo unico que se
+# agrega son los dos ultimos pasos, dedicados a la cobertura.
 name: Python application
 
 # Eventos que disparan el flujo. Sin esta seccion el workflow nunca se ejecuta.
@@ -45,6 +45,26 @@ jobs:
 
     # 5. Las pruebas. Si pytest devuelve un codigo distinto de cero, el job falla
     #    y el pull request queda marcado en rojo.
+    #    La cobertura se mide solo sobre el codigo de produccion: incluir los
+    #    archivos de prueba infla el porcentaje sin aportar informacion.
+    #    'shell: bash' activa pipefail, para que el pipe hacia tee no oculte el
+    #    codigo de salida de pytest.
     - name: Test with pytest
+      shell: bash
       run: |
-        pytest
+        pytest --cov=facto --cov=fizzbuzz --cov=weather --cov-report=term-missing | tee cobertura.txt
+
+    # 6. Publicar la cobertura en el resumen del job. 'if: always()' hace que el
+    #    resumen aparezca incluso cuando las pruebas fallan, que es justo cuando
+    #    mas se necesita mirarlo.
+    - name: Publicar el resumen de cobertura
+      if: always()
+      run: |
+        if [ -f cobertura.txt ]; then
+          {
+            echo '### Cobertura'
+            echo '```'
+            cat cobertura.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi
